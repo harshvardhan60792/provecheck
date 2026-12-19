@@ -103,6 +103,23 @@ agent says "done" ──▶ provecheck verifies ──▶ all supported? ──�
 
 `--receipt` writes an [in-toto](https://in-toto.io/) Statement (`predicateType: urn:provecheck:receipt:v1`) whose subjects are the git commit and a SHA-256 of the working tree, with every claim, verdict and piece of evidence. `--sign` signs it with [Sigstore cosign](https://github.com/sigstore/cosign) if it is installed. Attach it to a PR so reviewers can see what was verified, not what was said.
 
+## How well it works
+
+Measured on [claimbench](https://github.com/harshvardhan60792/agent-claims-bench), a benchmark of
+agent reports built from real open-source commits with planted lies, where every label is proven by running
+code. On its held-out test split (414 cases, five projects provecheck was never tuned on):
+
+| | Lies caught | Honest reports wrongly blocked |
+|---|---|---|
+| provecheck 0.2.1 | **94.6%** | **9.4%** |
+| Re-running the agent's tests | 7.1% | 0.0% |
+
+It misses most deleted tests that were added in the same change, and wrong keyword arguments to functions
+that take `**kwargs`. Most false alarms come from real commits that remove tests. The failure analysis
+and a per-check ablation are in claimbench's
+[results/RESULTS.md](https://github.com/harshvardhan60792/agent-claims-bench/blob/main/results/RESULTS.md).
+Both projects have the same author; the benchmark and its scorer don't import provecheck.
+
 ## Limits
 
 Honest list, so you know what a VERIFIED means:
@@ -111,6 +128,7 @@ Honest list, so you know what a VERIFIED means:
 - Rule-based claim extraction is **English only** and will miss unusual phrasing. `--llm` uses Claude for extraction (never for judging), and the MCP `file_claims` tool avoids parsing entirely.
 - The refactor check compares top-level functions on generated inputs. It finds counterexamples; it cannot prove equivalence. Methods, side effects and I/O are out of scope.
 - The hook re-runs your test suite every time the agent stops. On slow suites set `--test-timeout` and `--mutation-budget`, or use `--no-mutation`.
+- The refactor check gives false alarms on functions whose output changes from run to run (randomness, temp paths).
 - Claude Code's transcript format is undocumented; the reader is defensive but may need updates.
 
 See [DESIGN.md](DESIGN.md) for every design decision and its trade-off.
