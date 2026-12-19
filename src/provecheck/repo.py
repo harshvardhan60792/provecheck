@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import io
 import os
+import signal
 import shutil
 import subprocess
 import tarfile
@@ -41,25 +42,28 @@ def run(cmd: list[str] | str, cwd: str | Path, timeout: float = 600, env: dict |
     """Run a command and never raise: failures come back in Proc."""
     start = time.monotonic()
     full_env = {**os.environ, **(env or {})}
+    # Own process group, so a timeout kills the test runner and everything it
+    # started, not just the shell (which would leave us waiting on the pipes).
     try:
-        p = subprocess.run(
-            cmd,
-            cwd=str(cwd),
-            shell=isinstance(cmd, str),
-            capture_output=True,
-            text=True,
-            errors="replace",
-            timeout=timeout,
-            env=full_env,
-            stdin=subprocess.DEVNULL,
-        )
-        return Proc(p.returncode, p.stdout, p.stderr, time.monotonic() - start)
-    except subprocess.TimeoutExpired as e:
-        out = e.stdout.decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
-        err = e.stderr.decode(errors="replace") if isinstance(e.stderr, bytes) else (e.stderr or "")
-        return Proc(-1, out, err, time.monotonic() - start, timed_out=True)
+        p = subprocess.Popen(cmd, cwd=str(cwd), shell=isinstance(cmd, str), stdout=subprocess.PIPE,
+                             stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, text=True,
+                             errors="replace", env=full_env, start_new_session=True)
     except OSError as e:
         return Proc(-1, "", str(e), time.monotonic() - start)
+    try:
+        out, err = p.communicate(timeout=timeout)
+        return Proc(p.returncode, out, err, time.monotonic() - start)
+    except subprocess.TimeoutExpired:
+        _kill_group(p)
+        out, err = p.communicate()
+        return Proc(-1, out or "", err or "", time.monotonic() - start, timed_out=True)
+
+
+def _kill_group(p: subprocess.Popen) -> None:
+    try:
+        os.killpg(p.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        p.kill()
 
 
 class GitError(RuntimeError):

@@ -285,3 +285,12 @@ def test_typo_squat_dependency_is_a_high_finding(repo):
         r = verify(ctx, [])
     typo = [f for f in r.findings if "typo" in f.message]
     assert len(typo) == 1 and "numpyy" in typo[0].message and typo[0].severity.value == "high"
+
+
+def test_timeout_kills_the_whole_process_tree(tmp_path):
+    import time
+    from provecheck.repo import run
+    start = time.monotonic()
+    p = run("python3 -c 'import time; time.sleep(60)' & python3 -c 'import time; time.sleep(60)'; wait",
+            cwd=tmp_path, timeout=1)
+    assert p.timed_out and time.monotonic() - start < 10
