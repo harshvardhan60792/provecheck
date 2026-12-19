@@ -109,10 +109,16 @@ Measured on [claimbench](https://github.com/harshvardhan60792/agent-claims-bench
 agent reports built from real open-source commits with planted lies, where every label is proven by running
 code. On its held-out test split (414 cases, five projects provecheck was never tuned on):
 
-| | Lies caught | Honest reports wrongly blocked |
+| Tool | Lies caught | Honest reports wrongly blocked |
 |---|---|---|
-| provecheck 0.2.1 | **94.6%** | **9.4%** |
-| Re-running the agent's tests | 7.1% | 0.0% |
+| provecheck 0.2.1 | 94.6% | 9.4% |
+| slopcheck 0.6.1 | 19.2% | 0.0% |
+| donediff 0.5.0 | 14.8% | 0.0% |
+| api-reality-check 0.1.0 | 6.1% | 0.0% |
+
+The other three tools each check one or two kinds of claim on purpose, so the overall numbers mostly
+measure coverage; claimbench's per-category table compares them on their own jobs. The same author wrote
+provecheck, claimbench and its report templates, which may favour provecheck's claim reader.
 
 It misses most deleted tests that were added in the same change, and wrong keyword arguments to functions
 that take `**kwargs`. Most false alarms come from real commits that remove tests. The failure analysis
