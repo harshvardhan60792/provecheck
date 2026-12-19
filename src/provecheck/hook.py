@@ -40,7 +40,7 @@ def _emit(obj: dict) -> None:
     sys.stdout.flush()
 
 
-def handle(data: dict, max_attempts: int = 3, fail_on: str = "refuted", options: Options | None = None,
+def handle(data: dict, max_attempts: int = 3, fail_on: str = "high", options: Options | None = None,
            use_llm: bool = False) -> dict | None:
     """Returns the JSON object to print, or None to let the agent stop silently."""
     cwd = data.get("cwd") or "."
@@ -98,7 +98,7 @@ def handle(data: dict, max_attempts: int = 3, fail_on: str = "refuted", options:
     return {"decision": "block", "reason": fmt.feedback_for_agent(report, state["attempts"], max_attempts)}
 
 
-def main(max_attempts: int = 3, fail_on: str = "refuted", options: Options | None = None,
+def main(max_attempts: int = 3, fail_on: str = "high", options: Options | None = None,
          use_llm: bool = False) -> int:
     try:
         data = json.load(sys.stdin)

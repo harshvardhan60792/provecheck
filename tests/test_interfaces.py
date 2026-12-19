@@ -39,6 +39,13 @@ def test_hook_passes_true_claims(repo):
     assert "decision" not in out and "0 refuted" in out["systemMessage"]
 
 
+def test_hook_blocks_on_high_finding_without_refuted_claim(repo):
+    repo.commit({"calc.py": CALC, "test_calc.py": CALC_TESTS})
+    repo.write({"test_calc.py": CALC_TESTS + "\n\ndef test_extra():\n    assert True\n"})
+    out = hook.handle(hook_input(repo, "I updated `test_calc.py`."), options=Options(mutation=False, network=False))
+    assert out["decision"] == "block" and "assert True" in out["reason"]
+
+
 def test_hook_silent_when_nothing_to_check(repo):
     repo.commit({"a.py": "x = 1\n"})
     assert hook.handle(hook_input(repo, "Hello! How can I help?")) is None

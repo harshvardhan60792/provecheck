@@ -42,8 +42,9 @@ def _add_check_options(p: argparse.ArgumentParser) -> None:
     g.add_argument("--mutation-budget", type=float, default=300, help="seconds for all mutants (default 300)")
     g.add_argument("--offline", action="store_true", help="no package registry lookups")
     g.add_argument("--llm", action="store_true", help="read claims with Claude (needs provecheck[llm])")
-    g.add_argument("--fail-on", choices=["refuted", "high", "weak"], default="refuted",
-                   help="what fails the run: refuted claims (default), also high findings, or also weak claims")
+    g.add_argument("--fail-on", choices=["refuted", "high", "weak"], default=None,
+                   help="what fails the run: refuted claims, also high-severity findings, or also weak claims "
+                        "(default: refuted for check, high for the hook)")
 
 
 def cmd_check(a) -> int:
@@ -89,12 +90,12 @@ def cmd_check(a) -> int:
         from .receipt import write
         for n in write(rep, repo, Path(a.receipt), sign=a.sign):
             print(n, file=sys.stderr)
-    return 1 if rep.failed(a.fail_on) else 0
+    return 1 if rep.failed(a.fail_on or "refuted") else 0
 
 
 def cmd_hook(a) -> int:
     from .hook import main
-    return main(a.max_attempts, a.fail_on, _options(a), use_llm=a.llm)
+    return main(a.max_attempts, a.fail_on or "high", _options(a), use_llm=a.llm)
 
 
 def cmd_mcp(a) -> int:
@@ -180,6 +181,8 @@ def build_parser() -> argparse.ArgumentParser:
     h.add_argument("--max-attempts", type=int, default=3, help="blocks per prompt before handing to you (default 3)")
     _add_check_options(h)
     h.set_defaults(fn=cmd_hook, mutation_budget=120)
+    # The hook blocks on refuted claims and on high-severity findings such as `assert True`,
+    # as the README describes; a one-off `check` only fails on refuted claims unless asked.
 
     m = sub.add_parser("mcp", help="run the MCP server on stdio")
     m.set_defaults(fn=cmd_mcp)
