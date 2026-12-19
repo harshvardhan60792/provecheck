@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "provecheck"
+version = "0.1.0"
+description = "Make AI coding agents prove their claims before they say done."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+dependencies = []
+keywords = ["ai-agents", "claude-code", "verification", "testing", "mutation-testing"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Software Development :: Testing",
+]
+
+[project.optional-dependencies]
+llm = ["anthropic>=1.0"]
+packages = ["slopcheck"]
+dev = ["pytest>=8"]
+
+[project.scripts]
+provecheck = "provecheck.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
