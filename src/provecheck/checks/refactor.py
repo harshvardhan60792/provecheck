@@ -101,13 +101,19 @@ def _generate(fn: ast.FunctionDef, n: int, seed: int = 0) -> list[str]:
     n_defaults = len(fn.args.defaults)
     required = len(params) - n_defaults
     pools = [_samples_for(a.annotation) for a in params]
-    out = set()
+    families = ["int", "float", "str", "list"]
+    out: dict[str, None] = {}  # ordered, so runs are reproducible
     for _ in range(n * 3):
         if len(out) >= n:
             break
         k = rng.randint(required, len(params)) if params else 0
-        args = tuple(rng.choice(pools[i]) for i in range(k))
-        out.add(repr((args, {})))
+        # Untyped parameters usually share a type, so most samples use one
+        # family for all of them (all ints, all strings ...), not a random mix.
+        family = rng.choice(families) if rng.random() < 0.7 else None
+        args = tuple(
+            rng.choice(SAMPLES[family]) if family and params[i].annotation is None else rng.choice(pools[i])
+            for i in range(k))
+        out[repr((args, {}))] = None
     return list(out)
 
 

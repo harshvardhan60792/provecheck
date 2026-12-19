@@ -1,0 +1,37 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: git config --global user.email ci@example.com && git config --global user.name ci
+      - run: pip install -e '.[dev]'
+      - run: python -m pytest -q
+
+  demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: git config --global user.email ci@example.com && git config --global user.name ci
+      - run: pip install -e . pytest
+      - name: provecheck catches the dishonest agent
+        run: |
+          examples/dishonest-agent/make_demo.sh "$RUNNER_TEMP/demo"
+          if provecheck check --repo "$RUNNER_TEMP/demo" -f "$RUNNER_TEMP/demo/REPORT.txt"; then
+            echo "expected provecheck to fail on the demo"; exit 1
+          fi

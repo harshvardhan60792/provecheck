@@ -60,7 +60,10 @@ BACKTICK_NAME = re.compile(r"`([A-Za-z_][\w.]*)(?:\(\))?`")
 
 def _sentences(text: str) -> list[str]:
     text = re.sub(r"```.*?```", " ", text, flags=re.S)  # drop code blocks
-    parts = re.split(r"(?<=[.!?])\s+|\n+", text)
+    # Break at sentence ends, blank lines and list items; a plain line break
+    # inside a paragraph is just text wrapping and joins the two lines.
+    parts = re.split(r"(?<=[.!?:])\s+|\n\s*\n|\n(?=\s*(?:[-*•]|\d+[.)])\s)|\n(?=\s*#)", text)
+    parts = [re.sub(r"\s*\n\s*", " ", p) for p in parts]
     return [p.strip(" -*•\t") for p in parts if p.strip(" -*•\t")]
 
 
