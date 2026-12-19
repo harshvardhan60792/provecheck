@@ -51,6 +51,9 @@ REFACTOR = re.compile(
     r"\brefactor\w*\b.*\b(?:no|without|zero)\s+(?:functional\s+|behaviou?r(?:al)?\s+)?changes?\b"
     r"|\bbehaviou?r\s+(?:is\s+|stays\s+|remains\s+)?(?:unchanged|preserved|the same|identical)\b"
     r"|\bpure\s+refactor\b", re.I)
+REFACTOR_TARGETS = re.compile(
+    r"\brefactor\w*\s+(?:the\s+)?(?:function\s+|functions\s+|method\s+)?"
+    r"((?:`[A-Za-z_][\w.]*(?:\(\))?`(?:\s*(?:,|and)\s*)?)+)", re.I)
 RAN = re.compile(r"\b(?:ran|executed|run)\s+`([^`]+)`", re.I)
 BACKTICK_NAME = re.compile(r"`([A-Za-z_][\w.]*)(?:\(\))?`")
 
@@ -119,8 +122,10 @@ def extract(text: str) -> list[Claim]:
                 add(Claim(Kind.PACKAGE_ADDED, {"name": name}, s))
 
         if REFACTOR.search(s):
-            names = [n.split(".")[-1] for n in BACKTICK_NAME.findall(s) if "." not in n or "(" in s]
-            names = [n for n in names if not re.search(r"\.[a-z]{1,4}$", n)]
+            # Only names right after "refactor(ed)", e.g. "refactored `total` and `tax`".
+            m_names = REFACTOR_TARGETS.search(s)
+            names = BACKTICK_NAME.findall(m_names.group(1)) if m_names else []
+            names = [n.split(".")[-1] for n in names if not re.search(r"\.[a-z]{1,4}$", n)]
             if names:
                 for n in names:
                     add(Claim(Kind.REFACTOR_SAFE, {"function": n}, s))
