@@ -59,7 +59,7 @@ def handle(data: dict, max_attempts: int = 3, fail_on: str = "high", options: Op
     if not claims and not repo.changes(repo.default_base()):
         return None  # nothing claimed, nothing changed: nothing to check
 
-    report = run_check(repo, claims, session=session, options=options or Options(mutation_budget=120))
+    report = run_check(repo, claims, session=session, options=options or Options(mutation_budget=120), report=text)
     out_dir = repo.root / STATE_DIR
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / ".gitignore").write_text("*\n")

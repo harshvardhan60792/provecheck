@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "provecheck"
-version = "0.1.0"
+version = "0.2.0"
 description = "Make AI coding agents prove their claims before they say done."
 readme = "README.md"
 requires-python = ">=3.10"

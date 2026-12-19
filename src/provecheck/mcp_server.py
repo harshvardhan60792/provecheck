@@ -98,7 +98,7 @@ def call_tool(name: str, args: dict) -> tuple[str, bool]:
     if name == "verify_claims":
         claims = _claims_from(args)
         more, _ = gather_claims(args.get("report", ""), repo.root, use_filed=False)
-        report = run_check(repo, claims + more, options=Options(mutation=args.get("mutation", True),
+        report = run_check(repo, claims + more, report=args.get("report", ""), options=Options(mutation=args.get("mutation", True),
                                                                 mutation_budget=120))
         return fmt.markdown(report), False
     return f"unknown tool: {name}", True

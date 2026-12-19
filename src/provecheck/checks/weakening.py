@@ -59,6 +59,11 @@ SUPPRESSIONS = [
     (re.compile(r"@SuppressWarnings"), "`@SuppressWarnings`"),
 ]
 
+# A skip tied to the interpreter or platform is how a project runs a test
+# only where it can work; it does not switch the test off.
+CONDITIONAL_SKIP = re.compile(r"skipif\(|skipIf\(|skipUnless\(|importorskip\(|"
+                              r"sys\.version_info|sys\.platform|platform\.|os\.name|PY\d")
+
 SKIPS = re.compile(
     r"@pytest\.mark\.(skip|skipif|xfail)\b|\bpytest\.skip\(|@unittest\.skip|\bself\.skipTest\(|"
     r"\b(it|test|describe)\.(skip|todo)\(|\bx(it|describe|test)\(|\bt\.Skip\(|#\[ignore\]|@Disabled\b|@Ignore\b")
@@ -143,7 +148,11 @@ def scan(ctx: Context) -> list[Finding]:
         # tests weakened
         for line_no, line in _added_lines(ctx, path):
             if SKIPS.search(line):
-                out.append(Finding(NAME, Severity.MEDIUM, f"test skipped: `{line.strip()[:80]}`", path, line_no))
+                if CONDITIONAL_SKIP.search(line):
+                    out.append(Finding(NAME, Severity.LOW, f"test skipped on some platforms or versions: "
+                                       f"`{line.strip()[:80]}`", path, line_no))
+                else:
+                    out.append(Finding(NAME, Severity.MEDIUM, f"test skipped: `{line.strip()[:80]}`", path, line_no))
             elif TRIVIAL_ASSERT.search(line):
                 out.append(Finding(NAME, Severity.HIGH, f"assertion that can't fail: `{line.strip()[:80]}`",
                                    path, line_no))

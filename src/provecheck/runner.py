@@ -56,6 +56,6 @@ def gather_claims(text: str, root: Path, claims_file: str | None = None,
 
 
 def run_check(repo: Repo, claims: list[Claim], base: str | None = None,
-              session: Session | None = None, options: Options | None = None) -> Report:
-    with Context(repo, base or repo.default_base(), options or Options(), session) as ctx:
+              session: Session | None = None, options: Options | None = None, report: str = "") -> Report:
+    with Context(repo, base or repo.default_base(), options or Options(), session, report=report) as ctx:
         return verify(ctx, claims)

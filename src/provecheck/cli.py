@@ -30,6 +30,7 @@ def _options(a) -> Options:
         mutation_max=getattr(a, "mutation_max", 25),
         mutation_budget=getattr(a, "mutation_budget", 300),
         network=not getattr(a, "offline", False),
+        python=getattr(a, "python", None),
     )
 
 
@@ -41,6 +42,7 @@ def _add_check_options(p: argparse.ArgumentParser) -> None:
     g.add_argument("--mutation-max", type=int, default=25, help="most mutants to try (default 25)")
     g.add_argument("--mutation-budget", type=float, default=300, help="seconds for all mutants (default 300)")
     g.add_argument("--offline", action="store_true", help="no package registry lookups")
+    g.add_argument("--python", help="interpreter that runs the project's code (default: the repo's .venv, else this one)")
     g.add_argument("--llm", action="store_true", help="read claims with Claude (needs provecheck[llm])")
     g.add_argument("--fail-on", choices=["refuted", "high", "weak"], default=None,
                    help="what fails the run: refuted claims, also high-severity findings, or also weak claims "
@@ -75,7 +77,7 @@ def cmd_check(a) -> int:
         text = session.final_text
 
     claims, notes = gather_claims(text, repo.root, a.claims, use_llm=a.llm)
-    rep = run_check(repo, claims, base=a.base, session=session, options=_options(a))
+    rep = run_check(repo, claims, base=a.base, session=session, options=_options(a), report=text or "")
     history.record(rep, source="cli")
 
     if a.format == "json":

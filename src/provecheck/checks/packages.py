@@ -20,7 +20,7 @@ import urllib.request
 from datetime import datetime, timezone
 from functools import lru_cache
 
-from ..claims import Claim, Evidence, Kind, Status
+from ..claims import Claim, Evidence, Finding, Kind, Severity, Status
 from ..context import Context
 from ..repo import run
 
@@ -62,7 +62,7 @@ def _python_deps(text: str, filename: str) -> set[str]:
     if filename.endswith(".txt"):
         for line in text.splitlines():
             line = line.split("#", 1)[0].strip()
-            if line and not line.startswith(("-", "git+", "http")):
+            if line and not line.startswith(("-", "git+", "http://", "https://")):
                 m = _REQ_LINE.match(line)
                 if m:
                     deps.add(_norm(m.group(1)))
@@ -173,6 +173,8 @@ def _edit_distance_one(a: str, b: str) -> bool:
 
 def typo_of(ecosystem: str, name: str) -> str | None:
     n = _norm(name)
+    if n in {_norm(p) for p in POPULAR[ecosystem]}:
+        return None
     for pop in POPULAR[ecosystem]:
         if _edit_distance_one(n, _norm(pop)):
             return pop
@@ -249,4 +251,17 @@ def implicit(ctx: Context, stated: set[str]) -> list[tuple[Claim, list[Evidence]
             claim = Claim(Kind.PACKAGE_ADDED, {"name": n, "ecosystem": eco}, "", implicit=True)
             out.append((claim, [Evidence(NAME, Status.SUPPORTS, f"`{n}` is newly listed in a {eco} manifest"),
                                 *judge_package(ctx, eco, n)]))
+    return out
+
+
+def scan(ctx: Context) -> list[Finding]:
+    """A new dependency one typo away from a popular package is the classic
+    typosquatting attack, whether or not the name is registered."""
+    out = []
+    for eco, names in new_dependencies(ctx).items():
+        for n in sorted(names):
+            pop = typo_of(eco, n)
+            if pop:
+                out.append(Finding(NAME, Severity.HIGH,
+                                   f"new dependency `{n}` is one typo away from the popular package `{pop}`"))
     return out

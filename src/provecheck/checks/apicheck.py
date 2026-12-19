@@ -16,6 +16,7 @@ reimplemented here.)
 from __future__ import annotations
 
 import ast
+import re
 import json
 import sys
 import tempfile
@@ -61,12 +62,50 @@ def _dotted(node: ast.AST) -> list[str] | None:
     return None
 
 
+_GUARD_EXC = {"ImportError", "ModuleNotFoundError", "Exception", "BaseException", "AttributeError"}
+_GUARD_TEST = re.compile(r"\b(version_info|sys\.version|platform|TYPE_CHECKING|hasattr|find_spec|PY\d)")
+
+
+def _guarded_lines(tree: ast.AST) -> set[int]:
+    """Lines whose code is written to cope with a missing module or attribute:
+    inside `try: ... except ImportError`, or under a version, platform or TYPE_CHECKING test.
+    The code under such a guard is expected to be unavailable on some interpreters."""
+    out: set[int] = set()
+
+    def span(nodes):
+        for n in nodes:
+            out.update(range(n.lineno, (n.end_lineno or n.lineno) + 1))
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Try):
+            names = set()
+            for h in node.handlers:
+                if h.type is None:
+                    names.add("Exception")
+                for t in ([h.type] if not isinstance(h.type, ast.Tuple) else h.type.elts) if h.type else []:
+                    names.add(t.id if isinstance(t, ast.Name) else getattr(t, "attr", ""))
+            if names & _GUARD_EXC:
+                span(node.body)
+        elif isinstance(node, ast.If) and _GUARD_TEST.search(ast.unparse(node.test)):
+            span(node.body)
+            span(node.orelse)
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            for d in node.decorator_list:
+                text = ast.unparse(d)
+                if re.search(r"skip(if|If|Unless)", text) and _GUARD_TEST.search(text):
+                    out.update(range(node.lineno, (node.end_lineno or node.lineno) + 1))
+                    break
+    return out
+
+
 def collect(path: str, source: str, lines: set[int], local: set[str]) -> list[Query]:
     try:
         tree = ast.parse(source)
     except SyntaxError:
         return []
     stdlib = set(getattr(sys, "stdlib_module_names", ()))
+    guarded = _guarded_lines(tree)
+    lines = set(lines) - guarded
     aliases: dict[str, str] = {}
     queries: list[Query] = []
 
@@ -74,7 +113,13 @@ def collect(path: str, source: str, lines: set[int], local: set[str]) -> list[Qu
         top = mod.split(".")[0]
         return bool(top) and top not in local and top != "__future__"
 
+    guarded_names: set[str] = set()
     for node in ast.walk(tree):
+        if isinstance(node, (ast.Import, ast.ImportFrom)) and node.lineno in guarded:
+            guarded_names |= {a.asname or a.name.split(".")[0] for a in node.names}
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Import, ast.ImportFrom)) and node.lineno in guarded:
+            continue
         if isinstance(node, ast.Import):
             for a in node.names:
                 if not external(a.name):
@@ -96,7 +141,7 @@ def collect(path: str, source: str, lines: set[int], local: set[str]) -> list[Qu
             continue
         if isinstance(node, ast.Call):
             parts = _dotted(node.func)
-            if parts and parts[0] in aliases:
+            if parts and parts[0] in aliases and parts[0] not in guarded_names:
                 target = ".".join([aliases[parts[0]], *parts[1:]])
                 kws = sorted(k.arg for k in node.keywords if k.arg)
                 key = (target, tuple(kws), node.lineno)
@@ -105,7 +150,7 @@ def collect(path: str, source: str, lines: set[int], local: set[str]) -> list[Qu
                     queries.append(Query(path, node.lineno, target, kws))
         elif isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Load):
             parts = _dotted(node)
-            if parts and parts[0] in aliases and len(parts) > 1:
+            if parts and parts[0] in aliases and parts[0] not in guarded_names and len(parts) > 1:
                 target = ".".join([aliases[parts[0]], *parts[1:]])
                 key = (target, (), node.lineno)
                 if key not in seen:

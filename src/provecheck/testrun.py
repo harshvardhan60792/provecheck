@@ -94,7 +94,24 @@ def _has_python_tests(root: Path) -> bool:
     return False
 
 
-def detect_command(root: Path) -> str | None:
+def strip_test_paths(command: str, root: Path) -> str | None:
+    """The same command without the test files or node ids at its end, so it runs
+    the whole suite with the same interpreter, flags and environment.
+    None if the command names no test paths."""
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        return None
+    n = len(words)
+    while n > 1 and ("::" in words[n - 1] or (root / words[n - 1].split("::")[0]).exists()):
+        n -= 1
+    if n == len(words):
+        return None
+    return " ".join(shlex.quote(w) if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", w) or " " in w else w
+                    for w in words[:n])
+
+
+def detect_command(root: Path, python: str | None = None) -> str | None:
     """Best guess at the command that runs this project's tests."""
     pkg = root / "package.json"
     if pkg.exists():
@@ -109,7 +126,7 @@ def detect_command(root: Path) -> str | None:
     if (root / "Cargo.toml").exists():
         return "cargo test"
     if _has_python_tests(root) or (root / "pytest.ini").exists():
-        py = project_python(root)
+        py = python or project_python(root)
         has_pytest = run([py, "-c", "import pytest"], cwd=root, timeout=60).returncode == 0
         q = shlex.quote(py)
         if has_pytest:

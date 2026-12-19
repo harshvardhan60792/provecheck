@@ -12,7 +12,7 @@ from pathlib import Path
 
 from . import repo as gitrepo
 from .repo import Repo
-from .testrun import TestRun, detect_command, project_python, run_tests
+from .testrun import strip_test_paths, TestRun, detect_command, project_python, run_tests
 from .transcript import Session
 
 TEST_FILE_HINTS = ("test_", "_test.", ".test.", ".spec.", "/tests/", "/test/", "__tests__/", "conftest.py")
@@ -34,6 +34,8 @@ class Options:
     mutation_min_score: float = 0.6  # below this the tests are "weak"
     network: bool = True            # package registry lookups
     refactor_inputs: int = 200
+    python: str | None = None       # interpreter for project code (default: the repo's .venv, else ours)
+    full_suite: bool = True         # run the whole test suite for "no behaviour change" claims
 
 
 @dataclass
@@ -42,6 +44,7 @@ class Context:
     base: str
     options: Options = field(default_factory=Options)
     session: Session | None = None
+    report: str = ""                # the agent's report text, if any
     _stack: ExitStack = field(default_factory=ExitStack)
     _head: Path | None = None
     _base_dir: Path | None = None
@@ -85,13 +88,22 @@ class Context:
     @property
     def test_command(self) -> str | None:
         if not self._test_cmd_done:
-            self._test_cmd = self.options.test_command or detect_command(self.repo.root)
+            self._test_cmd = self.options.test_command or detect_command(self.repo.root, self.python)
             self._test_cmd_done = True
         return self._test_cmd
 
     @property
     def python(self) -> str:
-        return project_python(self.repo.root)
+        return self.options.python or project_python(self.repo.root)
+
+    @property
+    def full_suite_command(self) -> str | None:
+        """The command for the project's whole suite, if it differs from the one in use."""
+        cmd = None
+        if self.options.test_command:
+            cmd = strip_test_paths(self.options.test_command, self.repo.root)
+        cmd = cmd or detect_command(self.repo.root, self.python)
+        return cmd if cmd and cmd != self.test_command else None
 
     def head_test_run(self) -> TestRun | None:
         """The test suite run once on a clean copy of the agent's work."""

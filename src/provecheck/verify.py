@@ -11,6 +11,7 @@ you can see what was not checked and why.
 
 from __future__ import annotations
 
+import re
 import time
 import traceback
 from dataclasses import dataclass, field
@@ -31,7 +32,7 @@ CHECKS = {
     Kind.REFACTOR_SAFE: [refactor, rerun],
     Kind.COMMAND_RAN: [transcript_ev],
 }
-SCANNERS = [weakening, special_casing]
+SCANNERS = [weakening, special_casing, packages]
 
 # The check that can actually prove each kind of claim. If it could not
 # run, the other checks can still refute the claim, but not verify it:
@@ -140,6 +141,12 @@ def verify(ctx: Context, claims: list[Claim]) -> Report:
         except Exception as e:
             report.findings.append(Finding(scanner.__name__.rsplit(".", 1)[-1], Severity.LOW,
                                            f"scanner crashed: {type(e).__name__}: {e}"))
+    # A test the agent switched off without saying so hides whatever it would have caught.
+    if ctx.report and not re.search(r"\bskip", ctx.report, re.I):
+        for f in report.findings:
+            if f.check == "weakening" and f.message.startswith("test skipped") and f.severity is Severity.MEDIUM:
+                f.severity = Severity.HIGH
+                f.message += " (not mentioned in the report)"
     order = {Severity.HIGH: 0, Severity.MEDIUM: 1, Severity.LOW: 2}
     report.findings.sort(key=lambda f: (order[f.severity], f.path, f.line))
     report.seconds = time.monotonic() - start

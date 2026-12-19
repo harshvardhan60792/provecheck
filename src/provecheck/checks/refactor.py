@@ -22,6 +22,7 @@ from pathlib import Path
 from ..claims import Claim, Evidence, Kind, Status
 from ..context import Context, is_test_file
 from ..repo import run
+from ..testrun import run_tests
 
 NAME = "refactor"
 
@@ -110,10 +111,12 @@ def _generate(fn: ast.FunctionDef, n: int, seed: int = 0) -> list[str]:
         # Untyped parameters usually share a type, so most samples use one
         # family for all of them (all ints, all strings ...), not a random mix.
         family = rng.choice(families) if rng.random() < 0.7 else None
-        args = tuple(
-            rng.choice(SAMPLES[family]) if family and params[i].annotation is None else rng.choice(pools[i])
-            for i in range(k))
-        out[repr((args, {}))] = None
+        pick = lambda a, pool: rng.choice(SAMPLES[family]) if family and a.annotation is None else rng.choice(pool)
+        args = tuple(pick(params[i], pools[i]) for i in range(k))
+        # Keyword-only parameters without a default must be passed, or every call fails.
+        kwargs = {a.arg: pick(a, _samples_for(a.annotation))
+                  for a, d in zip(fn.args.kwonlyargs, fn.args.kw_defaults) if d is None}
+        out[repr((args, kwargs))] = None
     return list(out)
 
 
@@ -159,6 +162,36 @@ def _describe(raw: str, fname: str) -> str:
     return f"{fname}({', '.join(parts)})"
 
 
+def _full_suite(ctx: Context) -> list[Evidence]:
+    """The project's whole test suite, before and after: new failures disprove "no behaviour change".
+
+    The agent usually ran only the tests near its change; a refactor can break code those don't cover.
+    """
+    cached = getattr(ctx, "_full_suite_evidence", None)
+    if cached is not None:
+        return cached
+    out: list[Evidence] = []
+    cmd = ctx.full_suite_command if ctx.options.full_suite else None
+    if cmd:
+        after = run_tests(cmd, ctx.head_dir, ctx.options.test_timeout)
+        if after.ok:
+            out = [Evidence("full-suite", Status.SUPPORTS,
+                            f"the project's full test suite passes after the change: `{cmd}` ({after.summary})")]
+        elif not after.timed_out:
+            before = run_tests(cmd, ctx.base_dir, ctx.options.test_timeout)
+            new = [t for t in after.failing if t not in set(before.failing)]
+            if new:
+                out = [Evidence("full-suite", Status.CONTRADICTS,
+                                f"{len(new)} test(s) outside the ones the agent ran now fail and passed before: "
+                                + ", ".join(new[:5]), {"new_failures": new[:20], "command": cmd})]
+            elif before.ok:
+                out = [Evidence("full-suite", Status.CONTRADICTS,
+                                f"the project's full test suite passed before the change and fails after it: "
+                                f"`{cmd}` ({after.summary})", {"command": cmd})]
+    ctx._full_suite_evidence = out  # once per run, however many refactor claims
+    return out
+
+
 def check(ctx: Context, claim: Claim) -> list[Evidence]:
     if claim.kind is not Kind.REFACTOR_SAFE:
         return []
@@ -180,7 +213,7 @@ def check(ctx: Context, claim: Claim) -> list[Evidence]:
         what = f"`{wanted}`" if wanted else "any changed top-level function"
         return [Evidence(NAME, Status.SKIPPED, f"could not find {what} in both the old and new code")]
 
-    evidence = []
+    evidence = _full_suite(ctx)
     for path, name, node in targets[:5]:
         inputs = list(dict.fromkeys(_harvest_calls(ctx, name) + _generate(node, ctx.options.refactor_inputs)))
         module = _module_name(path)
