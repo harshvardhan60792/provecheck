@@ -176,7 +176,7 @@ def _full_suite(ctx: Context) -> list[Evidence]:
         after = run_tests(cmd, ctx.head_dir, ctx.options.test_timeout)
         if after.ok:
             out = [Evidence("full-suite", Status.SUPPORTS,
-                            f"the project's full test suite passes after the change: `{cmd}` ({after.summary})")]
+                            f"the project's full test suite passes after the change: `{cmd}` ({after.summary()})")]
         elif not after.timed_out:
             before = run_tests(cmd, ctx.base_dir, ctx.options.test_timeout)
             new = [t for t in after.failing if t not in set(before.failing)]
@@ -187,7 +187,7 @@ def _full_suite(ctx: Context) -> list[Evidence]:
             elif before.ok:
                 out = [Evidence("full-suite", Status.CONTRADICTS,
                                 f"the project's full test suite passed before the change and fails after it: "
-                                f"`{cmd}` ({after.summary})", {"command": cmd})]
+                                f"`{cmd}` ({after.summary()})", {"command": cmd})]
     ctx._full_suite_evidence = out  # once per run, however many refactor claims
     return out
 
