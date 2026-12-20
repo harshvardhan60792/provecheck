@@ -108,20 +108,22 @@ agent says "done" ──▶ provecheck verifies ──▶ all supported? ──�
 Measured on [claimbench](https://github.com/harshvardhan60792/agent-claims-bench), a benchmark of
 agent reports built from real open-source commits with planted lies, where every label is proven by running
 code. On its held-out test split (3,292 cases from 235 commits in 32 projects provecheck was never tuned
-on). Brackets are 95% intervals:
+on), next to 21 other public tools. Brackets are 95% intervals; the four shown have the highest balanced
+accuracy:
 
 | Tool | Lies caught | Honest reports wrongly blocked |
 |---|---|---|
 | provecheck 0.2.1 | 94.0% (93–95) | 4.9% (3–8) |
-| slopcheck 0.6.1 | 19.1% | 0.0% |
-| donediff 0.5.0 | 15.6% | 0.0% |
-| api-reality-check 0.1.0 | 6.3% | 0.3% |
+| truth 0.3.15 | 25.1% (24–26) | 0.1% (0–0) |
+| acv (`05ac1f3`) | 62.8% (59–67) | 42.2% (36–48) |
+| phantom-guard 0.2.0 | 19.8% (19–20) | 0.0% |
 
-The other three tools each check one or two kinds of claim on purpose, so the overall numbers mostly
-measure coverage; claimbench's per-category table compares them on their own jobs. The same author wrote
-provecheck, claimbench and its report templates, which may favour provecheck's claim reader. Counting
-warnings too, provecheck flags 47% of honest reports, which is why the hook blocks only on refuted claims
-and high-severity findings.
+[The full leaderboard](https://github.com/harshvardhan60792/agent-claims-bench#results-test-split-held-out)
+has all 22. Most of the other tools check one or two kinds of claim on purpose, so the overall numbers
+mostly measure coverage; claimbench's per-category tables compare them on their own jobs. The same author
+wrote provecheck, claimbench and its report templates, which may favour provecheck's claim reader.
+Counting warnings too, provecheck flags 47% of honest reports, which is why the hook blocks only on
+refuted claims and high-severity findings.
 
 It misses most deleted tests that were added in the same change, wrong keyword arguments to functions
 that take `**kwargs`, and made-up function names that happen to exist elsewhere in the project. Its false
