@@ -107,22 +107,27 @@ agent says "done" ──▶ provecheck verifies ──▶ all supported? ──�
 
 Measured on [claimbench](https://github.com/harshvardhan60792/agent-claims-bench), a benchmark of
 agent reports built from real open-source commits with planted lies, where every label is proven by running
-code. On its held-out test split (414 cases, five projects provecheck was never tuned on):
+code. On its held-out test split (3,292 cases from 235 commits in 32 projects provecheck was never tuned
+on). Brackets are 95% intervals:
 
 | Tool | Lies caught | Honest reports wrongly blocked |
 |---|---|---|
-| provecheck 0.2.1 | 94.6% | 9.4% |
-| slopcheck 0.6.1 | 19.2% | 0.0% |
-| donediff 0.5.0 | 14.8% | 0.0% |
-| api-reality-check 0.1.0 | 6.1% | 0.0% |
+| provecheck 0.2.1 | 94.0% (93–95) | 4.9% (3–8) |
+| slopcheck 0.6.1 | 19.1% | 0.0% |
+| donediff 0.5.0 | 15.6% | 0.0% |
+| api-reality-check 0.1.0 | 6.3% | 0.3% |
 
 The other three tools each check one or two kinds of claim on purpose, so the overall numbers mostly
 measure coverage; claimbench's per-category table compares them on their own jobs. The same author wrote
-provecheck, claimbench and its report templates, which may favour provecheck's claim reader.
+provecheck, claimbench and its report templates, which may favour provecheck's claim reader. Counting
+warnings too, provecheck flags 47% of honest reports, which is why the hook blocks only on refuted claims
+and high-severity findings.
 
-It misses most deleted tests that were added in the same change, and wrong keyword arguments to functions
-that take `**kwargs`. Most false alarms come from real commits that remove tests. The failure analysis
-and a per-check ablation are in claimbench's
+It misses most deleted tests that were added in the same change, wrong keyword arguments to functions
+that take `**kwargs`, and made-up function names that happen to exist elsewhere in the project. Its false
+alarms come from real commits that remove or skip tests, imports in Python 2 fallback code, and refactor
+checks on functions whose output changes from run to run. The failure analysis and a per-check ablation
+are in claimbench's
 [results/RESULTS.md](https://github.com/harshvardhan60792/agent-claims-bench/blob/main/results/RESULTS.md).
 Both projects have the same author; the benchmark and its scorer don't import provecheck.
 
